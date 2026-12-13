@@ -1,5 +1,7 @@
 # Auto Industry Market Data Pipeline
 
+[![ci](https://github.com/deekshithanadikattu/auto-market-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/deekshithanadikattu/auto-market-pipeline/actions/workflows/ci.yml) [![daily-pipeline](https://github.com/deekshithanadikattu/auto-market-pipeline/actions/workflows/pipeline.yml/badge.svg)](https://github.com/deekshithanadikattu/auto-market-pipeline/actions/workflows/pipeline.yml)
+
 An automated ELT pipeline that pulls daily stock prices for 9 automotive companies (India, Japan, US listings), loads them into a DuckDB warehouse, models them with dbt into a tested star schema, runs itself every weekday on GitHub Actions, and serves a live Streamlit dashboard.
 
 **Live dashboard:** [auto-market-pipeline.streamlit.app](https://auto-market-pipeline-nadikattu.streamlit.app/)
@@ -20,7 +22,8 @@ yfinance API ──► Python extract ──► DuckDB  raw.prices
                                         │
                                 Streamlit dashboard
 
-GitHub Actions runs extract + dbt every weekday at 22:00 UTC
+GitHub Actions: daily-pipeline runs extract + dbt every weekday (scheduled 22:00 UTC)
+                ci runs pytest + dbt build/tests on every push and pull request
 ```
 ![Architecture](docs/architecture.png)
 
@@ -31,7 +34,7 @@ GitHub Actions runs extract + dbt every weekday at 22:00 UTC
 | Python + yfinance | Extract & load | Free daily market data, no API key | Fivetran / Airbyte, any REST API |
 | DuckDB | Warehouse | Real analytical SQL in a single file | Snowflake, BigQuery |
 | dbt (dbt-duckdb) | Transform & test | Layered models, tests, lineage | Same tool |
-| GitHub Actions | Scheduling | Free cloud cron | Airflow, Dagster |
+| GitHub Actions | Scheduling + CI | Free cloud cron; tests on every push | Airflow, Dagster; Jenkins, GitLab CI |
 | Streamlit + Plotly | Dashboard | Python-only, free hosting | Tableau, Looker |
 
 ## Companies tracked
@@ -72,6 +75,11 @@ streamlit run dashboard/app.py        # open http://localhost:8501
 ```
 
 Unit tests for the extract step (no network needed): `pytest -q`
+
+## CI/CD
+
+- **CI** ([ci.yml](.github/workflows/ci.yml)): every push and pull request runs the pytest unit tests, then `dbt build` on a scratch copy of the warehouse, which rebuilds every model from raw data and runs all 18 data tests. A broken model or failing test marks the commit red.
+- **CD**: Streamlit Community Cloud redeploys the dashboard on every push to `main`, and the scheduled [pipeline.yml](.github/workflows/pipeline.yml) job extracts new prices every weekday, runs `dbt build`, and commits the refreshed warehouse, which the dashboard picks up.
 
 ## Design decisions
 

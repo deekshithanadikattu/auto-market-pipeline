@@ -1,0 +1,48 @@
+name: ci
+
+# Runs on every push and pull request: unit tests for the extract code, then
+# dbt builds every model from the committed raw data and runs all data tests.
+# No network calls to Yahoo Finance, so it is fast and deterministic.
+#
+# Data-refresh commits pushed by the scheduled pipeline use GITHUB_TOKEN,
+# which does not trigger other workflows, so this only runs on code changes.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true   # a newer push makes the older run pointless
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Unit tests (pytest)
+        run: pytest -q
+
+      # Work on a copy so CI never modifies the committed warehouse file.
+      - name: Prepare a scratch copy of the warehouse
+        run: cp data/warehouse.duckdb "$RUNNER_TEMP/ci.duckdb"
+
+      - name: dbt build (seed + models + 18 data tests)
+        working-directory: dbt_project
+        env:
+          DUCKDB_PATH: ${{ runner.temp }}/ci.duckdb
+        run: dbt build --profiles-dir .
