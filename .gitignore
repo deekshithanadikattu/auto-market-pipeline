@@ -19,3 +19,8 @@ data/*.tmp
 .vscode/
 .idea/
 .user.yml
+
+# Agent output
+agent_eval/
+reports/
+.env

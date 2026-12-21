@@ -1,0 +1,2 @@
+# Only needed to run the AI agent. Kept separate so the dashboard and CI stay light.
+google-genai>=2.0
