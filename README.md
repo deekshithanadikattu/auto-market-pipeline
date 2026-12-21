@@ -93,6 +93,23 @@ Unit tests for the extract step (no network needed): `pytest -q`
 ### Known trade-off
 For v1 the DuckDB file is committed back to the repo by the scheduled job. That's fine at this size, but in production state would live in object storage (S3) or a cloud warehouse, with secrets in a secrets manager.
 
+## AI data quality agent
+
+`agent/` adds an AI agent (Gemini API, tool calling) that checks whether dashboard numbers can be trusted. It recalculates each metric from raw prices, then chooses its own follow-up checks, including read-only SQL, until it can name a root cause and write a report.
+
+**Evaluation** (`python -m agent.evaluate`): 12 cases built by breaking copies of the warehouse on purpose.
+
+| Result | Score |
+|---|---|
+| Broken cases the 18 dbt tests missed | 8 of 9 |
+| Broken cases the agent flagged | 9 of 9 |
+| Broken cases with the correct root cause | 9 of 9 |
+| False alarms on clean data | 0 of 3 |
+
+A full scan of 234 company-months also found 13 zero-volume placeholder rows in the real data that the dbt tests did not catch.
+
+Run it: `pip install -r requirements-agent.txt`, set `GEMINI_API_KEY`, then `python -m agent.agent --scan --limit 3`.
+
 ## Next steps
 
 - Orchestrate with Airflow/Dagster, with alerting on failure
